@@ -1,85 +1,47 @@
-# Seguem exemplos de consultas direto na base de dados com um modelo de exportação em .csv no final.
+# 5 - Exemplos de consultas. Os códigos são texto: use aspas no SQL.
 
-# fazer conexão com o banco de dados
-conn <- dbConnect(RSQLite::SQLite(), "cnpj.db")
+library(DBI)
 
-# Listar tabelas do banco de dados
+bancos <- sort(list.files(pattern = "^cnpj_\\d{4}-\\d{2}\\.db$"), decreasing = TRUE)
+if (length(bancos) == 0) stop("Banco não encontrado. Rode o script 4.")
+conn <- dbConnect(RSQLite::SQLite(), bancos[1], flags = RSQLite::SQLITE_RO)
+
 dbListTables(conn)
+dbListFields(conn, "estabelecimentos")
+dbGetQuery(conn, "SELECT * FROM empresas LIMIT 10")
 
-# Lista campos da tabela CNAE como exemplo
-dbListFields(conn,"CNAE")
-# Listar 10 linhas da tabela
-CNAE_10 <- dbGetQuery(conn, "SELECT * FROM CNAE LIMIT 10")
+# Estabelecimentos ativos de um município, pelo nome
+ativos_municipio <- dbGetQuery(conn, "
+  SELECT e.cnpj_basico || e.cnpj_ordem || e.cnpj_dv AS cnpj,
+         em.razao_social, e.nome_fantasia, c.descricao AS atividade_principal
+  FROM municipio m
+  JOIN estabelecimentos e ON e.uf = ? AND e.municipio = m.codigo
+  JOIN empresas em ON em.cnpj_basico = e.cnpj_basico
+  LEFT JOIN cnae c ON c.codigo = e.cnae_fiscal_principal
+  WHERE m.descricao = ? AND e.situacao_cadastral = '02'",
+  params = list("RJ", "MARICA"))
 
-# Lista campos da tabela empresas como exemplo
-dbListFields(conn,"empresas")
-# Listar 10 linhas da tabela
-empresas_10 <- dbGetQuery(conn, "SELECT * FROM empresas LIMIT 10")
+# Empresas públicas (2011) e sociedades de economia mista (2038) no RJ
+estatais_RJ <- dbGetQuery(conn, "
+  SELECT e.cnpj_basico || e.cnpj_ordem || e.cnpj_dv AS cnpj,
+         em.razao_social, n.descricao AS natureza_juridica, em.capital_social,
+         m.descricao AS municipio, e.situacao_cadastral
+  FROM empresas em
+  JOIN estabelecimentos e ON e.cnpj_basico = em.cnpj_basico
+  JOIN natju n ON n.codigo = em.natureza_juridica
+  LEFT JOIN municipio m ON m.codigo = e.municipio
+  WHERE e.uf = 'RJ' AND em.natureza_juridica IN ('2011', '2038')")
 
-# Lista campos da tabela estabelecimentos como exemplo
-dbListFields(conn,"estabelecimentos")
-# Listar 10 linhas da tabela
-estabelecimentos_10 <- dbGetQuery(conn, "SELECT * FROM estabelecimentos LIMIT 10")
+# Quadro societário das estatais acima
+socios_estatais <- dbGetQuery(conn, "
+  SELECT s.cnpj_basico, s.nome_socio_razao_social, q.descricao AS qualificacao,
+         s.data_entrada_sociedade
+  FROM socios s
+  LEFT JOIN qualsocio q ON q.codigo = s.qualificacao_socio
+  WHERE s.cnpj_basico = ?",
+  params = list(substr(estatais_RJ$cnpj, 1, 8)))
 
-# Lista campos da tabela motivo como exemplo
-dbListFields(conn,"motivo")
-# Listar 10 linhas da tabela
-motivo_10 <- dbGetQuery(conn, "SELECT * FROM motivo LIMIT 10")
+# Exporta no padrão brasileiro (separador ";" e vírgula decimal)
+write.csv2(estatais_RJ, "estatais_RJ.csv", row.names = FALSE, fileEncoding = "UTF-8")
 
-# Lista campos da tabela municipio como exemplo
-dbListFields(conn,"municipio")
-# Listar 10 linhas da tabela
-municipio_10 <- dbGetQuery(conn, "SELECT * FROM municipio LIMIT 10")
-
-# Lista campos da tabela natju como exemplo
-dbListFields(conn,"natju")
-# Listar 10 linhas da tabela
-natju_10 <- dbGetQuery(conn, "SELECT * FROM natju LIMIT 10")
-natju <- dbGetQuery(conn, "SELECT * FROM natju")
-
-# Lista campos da tabela pais como exemplo
-dbListFields(conn,"pais")
-# Listar 10 linhas da tabela
-pais_10 <- dbGetQuery(conn, "SELECT * FROM pais LIMIT 10")
-
-# Lista campos da tabela qualsocio como exemplo
-dbListFields(conn,"qualsocio")
-# Listar 10 linhas da tabela
-qualsocio_10 <- dbGetQuery(conn, "SELECT * FROM qualsocio LIMIT 10")
-
-# Lista campos da tabela simples 
-dbListFields(conn,"simples")
-# Listar 10 linhas da tabela
-simples_10 <- dbGetQuery(conn, "SELECT * FROM simples LIMIT 10")
-
-# Lista campos da tabela sócios como exemplo
-dbListFields(conn,"socios")
-# Listar 10 linhas da tabela
-socio_10 <- dbGetQuery(conn, "SELECT * FROM socio LIMIT 10")
-
-
-
-########################################################
-#####################    ATENÇÃO   #####################
-
-# Fazer consultas massivas nas tabelas estabelecimentos, sócios ou empresas requer muito processamento.
-# Logo, pode-se consultar alvos específicos como uma cidade, um estado, um tipo de atividade econômica.
-empresas_selec <- dbGetQuery(conn,"SELECT cnpj_basico, cnae_fiscal_principal, nome_fantasia, situacao_cadastral 
-                             FROM estabelecimentos WHERE municipio = '5813'")
-
-empresas_selec10 <- dbGetQuery(conn, "SELECT * FROM estabelecimentos LIMIT 10")
-
-estatais_RJ <- dbGetQuery(conn, "SELECT e.*,em.* 
-                       FROM estabelecimentos e
-                       INNER JOIN empresas em ON e.cnpj_basico = em.cnpj_basico
-                       INNER JOIN natju n ON em.natureza_juridica = n.codigo
-                       WHERE e.uf = 'RJ'
-                       AND em.natureza_juridica IN (2011, 2038)
-")
-
-# Exportar o resultado para um arquivo CSV
-write.csv(estatais_RJ, file = "estatais_RJ.csv", row.names = FALSE, fileEncoding = "UTF-8")
-
-
-# Fechar a conexão com o banco de dados
 dbDisconnect(conn)
