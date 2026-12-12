@@ -2,3 +2,13 @@
 .Rhistory
 .RData
 .Ruserdata
+
+# Dados baixados e gerados
+download/*
+!download/download
+unzip/*
+!unzip/unzip
+*.db
+*.parcial
+*.csv
+avisos_carga_*.txt

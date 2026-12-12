@@ -1,0 +1,16 @@
+digraph fluxo {
+graph [rankdir=LR, nodesep=0.45, ranksep=0.55, dpi=130, bgcolor="white", fontname="DejaVu Sans", labelloc=t, fontsize=18, label="Fluxo de execução\n "];
+node [fontname="DejaVu Sans", fontsize=12];
+edge [color="#4A5568", penwidth=1.6, fontname="DejaVu Sans", fontsize=10];
+rf [shape=box, style="rounded,filled", fillcolor="#5F6B7A", color="#5F6B7A", fontcolor=white, margin="0.22,0.14", label=<<B>Receita Federal</B><BR/><FONT POINT-SIZE="10">CNPJ (37 arquivos zip)</FONT>>];
+ecf [shape=box, style="rounded,filled", fillcolor="#5F6B7A", color="#5F6B7A", fontcolor=white, margin="0.22,0.14", label=<<B>Receita Federal</B><BR/><FONT POINT-SIZE="10">ECF (regime tributário)</FONT>>];
+s0 [shape=box, style="rounded,filled", fillcolor="#5F6B7A", color="#5F6B7A", fontcolor=white, margin="0.22,0.14", label=<<B>0 · pacotes</B><BR/><FONT POINT-SIZE="10">verifica bibliotecas</FONT>>];
+s2 [shape=box, style="rounded,filled", fillcolor="#1F4E79", color="#1F4E79", fontcolor=white, margin="0.22,0.14", label=<<B>2 · download</B><BR/><FONT POINT-SIZE="10">retoma se cair</FONT>>];
+s3 [shape=box, style="rounded,filled", fillcolor="#1F4E79", color="#1F4E79", fontcolor=white, margin="0.22,0.14", label=<<B>3 · unzip</B><BR/><FONT POINT-SIZE="10">confere tamanhos</FONT>>];
+s4 [shape=box, style="rounded,filled", fillcolor="#1F4E79", color="#1F4E79", fontcolor=white, margin="0.22,0.14", label=<<B>4 · database</B><BR/><FONT POINT-SIZE="10">carga e índices</FONT>>];
+db [shape=cylinder, style="filled", fillcolor="#2E6B46", color="#2E6B46", fontcolor=white, margin="0.22,0.14", label=<<B>cnpj_AAAA-MM.db</B><BR/><FONT POINT-SIZE="10">SQLite</FONT>>];
+s5 [shape=box, style="rounded,filled", fillcolor="#1F4E79", color="#1F4E79", fontcolor=white, margin="0.22,0.14", label=<<B>5 · consultas</B><BR/><FONT POINT-SIZE="10">exporta CSV</FONT>>];
+s6 [shape=box, style="rounded,filled", fillcolor="#A0521D", color="#A0521D", fontcolor=white, margin="0.22,0.14", label=<<B>6 · regime tributário</B><BR/><FONT POINT-SIZE="10">baixa e carrega a ECF</FONT>>];
+s0 -> s2 [style=dashed]; rf -> s2; s2 -> s3 -> s4 -> db -> s5; ecf -> s6; s6 -> db [constraint=false];
+{rank=same; db; s6; }
+}

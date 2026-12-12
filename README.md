@@ -1,30 +1,41 @@
 # Informações básicas
 Criação de banco de dados em SQLite com os dados do CNPJ da Receita Federal do Brasil, feito em R Programming
 
-A execução é feita de forma separada nos arquivos nomeados em sequência de execução. Foi feito desta maneira pois interpreto que um arquivão para rodar tudo atrapalha.
+Os scripts são executados em sequência, a partir do projeto `cnpj_dados.Rproj`:
 
-Os arquivos são:
+| Arquivo | O que faz |
+|---|---|
+| `0 - verificar_pacotes.R` | Verifica as bibliotecas e mostra o comando de instalação (não instala) |
+| `1 - config.R` | Link da Receita, competência, pastas e opções (carregado pelos demais) |
+| `2 - download.R` | Baixa a competência mais recente completa; retoma downloads interrompidos |
+| `3 - unzip.R` | Descompacta e confere o tamanho dos arquivos |
+| `4 - database.R` | Cria o banco `cnpj_AAAA-MM.db`, com índices |
+| `5 - consultas.R` | Exemplos de consultas e exportação em CSV |
+| `6 - regime_tributario.R` | Baixa os dados da ECF e os grava no mesmo banco |
+| `funcoes_download.R` | Funções de download usadas pelos scripts 2 e 6 |
 
- * 0 - install.R -> aqui estão os comandos para instalação das bibliotecas necessárias;
- * 1 - config.R -> aqui já estão configurados os diretórios padronizados tanto para download quanto para a desconpactação dos arquivos. Também separei em pastas distintas para que o usuário possa deletar ou não os arquivos zipados após a descompactação. Há também a criação da barra de progresso das tarefas;
- * 2 - download.R -> neste arquivo estão os comando exclusivamente utilizados para a leitura do link onde estão os arquivos da Receita Federal, propositalmente no html para exemplificar um básico de webscraping;
- * 3 - unzip.R -> neste arquivo há apenas o script usado para descompactar os arquivos já baixados;
- * 4 - database.R -> aqui há a criação do banco de dados em SQLite, a leitura dos arquivos descompactados para formação de data.frames, a criação das tabelas no banco de dados com características de cada conjunto de arquivos e o abastecimento de cada tabela com os dados dos referidos arquivos;
- * 5 - consultas.R há neste arquivo alguns exemplos de consultas no banco;
+![Fluxo de execução dos scripts](docs/fluxo.png)
 
-# Instruções
+# Fonte dos dados
 
-Instale o SQLite no seu computador antes de tudo. Para informações de dowload e instalação conte o site do projeto: https://www.sqlite.org/
+* Arquivos: https://arquivos.receitafederal.gov.br/index.php/s/YggdBLfdninEJX9
+* Dicionário de dados: https://www.gov.br/receitafederal/dados/cnpj-metadados.pdf
+* Regime tributário (ECF): https://arquivos.receitafederal.gov.br/index.php/s/MPPfFit7g7zdA8C
 
-Execute os arquivos na ordem estabelecida acima.
+# Antes de rodar
 
-Tanto o download quanto a descompactação dos arquivos podem demorar a depende da sua conexão e sua máquina. A criação do banco de dados também é demorada, por isso para cada tabela do banco de dados há uma separação no script e é aconselhável rodar as tabelas uma de cada vez.
+* Não é preciso instalar o SQLite: o pacote `RSQLite` já o inclui.
+* Reserve bastante espaço em disco. Só os arquivos compactados somam cerca de 7 GB
+  (competência 2026-11); somados aos CSVs e ao banco, o total é várias vezes maior.
+  Para economizar, use `apagar_csv_apos_carga <- TRUE` em `1 - config.R`.
+* O download e a carga são demorados.
 
-Ao fazer as consultas no banco, pense nos critérios a serem estabelecidos pois a massa de dados completa ao ser executada vai demorar bastante.
+# Observações sobre os dados
 
-# Melhorias
-
-Serão implementadas melhorias como as barras de progresso das tarefas de forma mais adequada, além de mais exemplo nos tipos de consulta a serem feitos bem como a adição de um arquivo chamado analitic.R onde pretendo colocar exemplos de análises dos dados disponíveis.
+* Todos os códigos são gravados como texto (preserva zeros à esquerda e aceita o
+  CNPJ alfanumérico). Apenas `capital_social` é numérico.
+* Datas permanecem no formato `AAAAMMDD`.
+* O CPF dos sócios é publicado já descaracterizado pela Receita.
 
 # Tabelas geradas:
 
@@ -38,16 +49,28 @@ As tabelas são:
 * socios: dados cadastrais dos sócios das empresas;
 * simples: dados de MEI e Simples Nacional;
 * cnae: código e descrição dos CNAEs;
-* qualsocios: tabela de qualificação das pessoas físicas - sócios, responsável e representante legal;
+* qualsocio: tabela de qualificação das pessoas físicas - sócios, responsável e representante legal;
 * natju: tabela de naturezas jurídicas - código e descrição;
-* motivos: tabela de motivos da situação cadastral - código e descrição;
+* motivo: tabela de motivos da situação cadastral - código e descrição;
 * pais: tabela de países - código e descrição;
-* municipios: tabela de municípios - código e descrição.
+* municipio: tabela de municípios - código e descrição.
 
-Não há relacionamento estre as tabelas no banco de dados. Isso porque não se trata de ítem relevante no momento. No entanto, será implementado mais a diante. No entanto a imagem abaixo demonstra qual deve ser a relação dos dados nas consultas:
+O banco não declara chaves estrangeiras; o diagrama abaixo mostra como relacionar as tabelas nas consultas.
 
-![estrutura_relacional](https://user-images.githubusercontent.com/10247763/137045347-7dd40b99-37f6-4422-b6a8-979b58ddfaeb.png)
+![Modelo de dados do banco](docs/modelo_dados.png)
 
+Alguns códigos podem não ter descrição na tabela de domínio (na competência 2026-11 foi visto, em amostra, o código `36` de qualificação do responsável). Use `LEFT JOIN` para não perder registros.
 
+# Regime tributário
 
+Rode o `6 - regime_tributario.R` depois do script 4 (e novamente sempre que recriar o banco).
 
+* `simples` (base do CNPJ): opção pelo Simples Nacional e MEI.
+* `ecf_regime`: ano, CNPJ e forma de tributação (Lucro Real, Presumido, Arbitrado e mistas).
+* `ecf_imunes_isentas`: entidades imunes e isentas do IRPJ.
+* `ecf_renuncia`: valores declarados de desoneração de IRPJ/CSLL.
+
+Os anos cobertos variam por arquivo; consulte os dicionários publicados na mesma pasta.
+A ausência de um CNPJ nas tabelas da ECF não permite concluir qual é o seu regime.
+
+Os diagramas são gerados por `python3 docs/gerar_diagramas.py` (requer Graphviz).

@@ -1,37 +1,33 @@
-library(tidyverse) # trabalhar com strings
-library(rvest) # pacote para web scraping
-library(progress) # Biblioteca para criar a barra de progresso da tarefa
+# 2 - Baixa os arquivos zip da competência.
+# Pode ser interrompido e executado de novo: retoma de onde parou.
 
-# criação da barra de progresso
-pb <- progress_bar$new(
-  format = "  downloading [:bar] :percent eta: :eta",
-  total = 100, clear = FALSE, width= 60)
+source("1 - config.R")
+source("funcoes_download.R")
 
-# ACESSO AO LINK E CARREGAMENTO DOS ELEMENTOS DA PÁGINA
-cnpj_page <- read_html(url_cnpj)
-print(cnpj_page)
-length(cnpj_page)
+# Escolhe a competência: a informada ou a mais recente que esteja completa.
+meses <- if (!is.null(competencia)) competencia else
+  sort(grep("^\\d{4}-\\d{2}$", listar(token_receita)$nome, value = TRUE), decreasing = TRUE)
 
-# INSPEÇÃO DOS ELEMENTOS E CRIAÇÃO DO DATAFRAME COM OS LINKS
-inspecao <- cnpj_page %>% 
-  html_nodes("a") %>% # nodes são as classes, neste caso foi verificada a classe "a".
-  html_attr("href") %>% # attr são os atributos, neste casso é "href" que são urls.
-  unique()
-count <- length(inspecao)
-count
-
-class(inspecao)
-inspecao
-
-# DOWNLOAD DOS ARQUIVOS
-
-for(i in 1:count){
-  pb$tick()
-  Sys.sleep(1 / count)
-  arquivo <- inspecao[i]
-  url_ativa <- str_c(url_cnpj, arquivo)
-  salvar <- paste(dir_download,"/",arquivo, sep = "")
-  download.file(url_ativa, salvar, mode="wb")
-  options(timeout = 10000)
+mes <- NULL
+for (m in meses) {
+  arquivos <- listar(token_receita, paste0(m, "/"))
+  faltam <- setdiff(arquivos_esperados, arquivos$nome)
+  if (length(faltam) == 0) {
+    mes <- m
+    break
+  }
+  message("Competência ", m, " incompleta (faltam ", length(faltam), " arquivos).")
 }
+if (is.null(mes)) stop("Nenhuma competência completa encontrada.")
 
+arquivos <- arquivos[arquivos$nome %in% arquivos_esperados, ]
+destino <- file.path(dir_download, mes)
+dir.create(destino, recursive = TRUE, showWarnings = FALSE)
+message("Competência ", mes, ": ", nrow(arquivos), " arquivos, ",
+        format(round(sum(arquivos$tamanho) / 1024^3, 1), decimal.mark = ","), " GB")
+
+for (i in seq_len(nrow(arquivos))) {
+  message("[", i, "/", nrow(arquivos), "] ", arquivos$nome[i])
+  baixar(token_receita, paste0(mes, "/", arquivos$nome[i]), destino, arquivos$tamanho[i])
+}
+message("Download concluído em ", destino)
