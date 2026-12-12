@@ -12,6 +12,7 @@ Os scripts são executados em sequência, a partir do projeto `cnpj_dados.Rproj`
 | `4 - database.R` | Cria o banco `cnpj_AAAA-MM.db`, com índices |
 | `5 - consultas.R` | Exemplos de consultas e exportação em CSV |
 | `6 - regime_tributario.R` | Baixa os dados da ECF e os grava no mesmo banco |
+| `7 - modelos_consultas.R` | Modelos de consulta: perfil do município, fornecedores, ficha cadastral, regime e sócios em comum |
 | `funcoes_download.R` | Funções de download usadas pelos scripts 2 e 6 |
 
 ![Fluxo de execução dos scripts](docs/fluxo.png)
