@@ -1,4 +1,4 @@
-# Informações básicas
+# Base de dados CNPJ da Receita Federal em SQLite com R
 Criação de banco de dados em SQLite com os dados do CNPJ da Receita Federal do Brasil, feito em R Programming
 
 Os scripts são executados em sequência, a partir do projeto `cnpj_dados.Rproj`:
